@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Ubuntu AddressSanitizer, os: ubuntu-24.04, sanitize: address }
+          - { name: Ubuntu ThreadSanitizer, os: ubuntu-24.04, sanitize: thread }
+          - { name: macOS, os: macos-latest, sanitize: "" }
+    steps:
+      - uses: actions/checkout@v4
+      # ThreadSanitizer cannot start when the kernel randomizes addresses too widely.
+      - if: matrix.sanitize == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: cmake -S . -B build -DKVLITE_SANITIZE=${{ matrix.sanitize }}
+      - run: cmake --build build -j 4
+      - run: ctest --test-dir build --output-on-failure --timeout 120
+      - name: Benchmark smoke run
+        run: ./build/kvlite_bench --quick

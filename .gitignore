@@ -1,0 +1,5 @@
+build*/
+*.wal
+*.wal.tmp
+*.wal.lock
+.DS_Store
